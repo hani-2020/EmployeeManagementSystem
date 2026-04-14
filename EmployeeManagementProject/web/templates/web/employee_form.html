@@ -1,0 +1,140 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Employee Form - Employee Management</title>
+    <link rel="stylesheet" href="{% static 'web/css/style.css' %}">
+    <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
+</head>
+
+<body>
+    {% include 'web/header.html' %}
+    <div class="container" style="max-width: 600px;">
+        <div class="card">
+            <h2 id="pageTitle">New Employee</h2>
+
+            <div id="formSelectContainer" class="form-group">
+                <label>Select Form</label>
+                <select id="formSelect" class="form-input" onchange="renderDynamicForm()">
+                    <option value="">-- Choose a Form --</option>
+                </select>
+            </div>
+
+            <form id="dynamicEmployeeForm">
+                <div id="dynamicFields">
+
+                </div>
+                <button type="submit" class="btn btn-primary" style="width: 100%; margin-top: 2rem;">Save
+                    Employee</button>
+            </form>
+        </div>
+    </div>
+
+    <script src="{% static 'web/js/api.js' %}"></script>
+    <script>
+        const urlParams = new URLSearchParams(window.location.search);
+        const employeeId = urlParams.get('id');
+        let allForms = [];
+        let editingEmployee = null;
+
+        async function init() {
+            try {
+                const res = await FormService.getForms();
+                allForms = res.data;
+                const select = document.getElementById('formSelect');
+                allForms.forEach(f => {
+                    const opt = document.createElement('option');
+                    opt.value = f.id;
+                    opt.textContent = f.name;
+                    select.appendChild(opt);
+                });
+
+                if (employeeId) {
+                    await loadEmployeeForEdit();
+                }
+            } catch (err) {
+                console.error(err);
+            }
+        }
+
+        async function loadEmployeeForEdit() {
+            try {
+                document.getElementById('pageTitle').innerText = 'Edit Employee';
+                document.getElementById('formSelectContainer').style.display = 'none';
+
+                const res = await EmployeeService.getEmployee(employeeId);
+                editingEmployee = res.data;
+
+                // Find form data
+                const form = allForms.find(f => f.id === editingEmployee.form);
+                if (form) {
+                    renderFields(form.fields, editingEmployee.data);
+                }
+            } catch (err) {
+                alert('Error loading employee');
+            }
+        }
+
+        function renderDynamicForm() {
+            const formId = parseInt(document.getElementById('formSelect').value);
+            const form = allForms.find(f => f.id === formId);
+            if (form) {
+                renderFields(form.fields);
+            } else {
+                document.getElementById('dynamicFields').innerHTML = '';
+            }
+        }
+
+        function renderFields(fields, existingData = []) {
+            const container = document.getElementById('dynamicFields');
+            container.innerHTML = fields.map(field => {
+                const data = existingData.find(d => d.field === field.id);
+                const val = data ? data.value : '';
+                return `
+                    <div class="form-group">
+                        <label>${field.label}</label>
+                        <input type="${field.field_type}" 
+                               class="form-input dynamic-input" 
+                               data-field-id="${field.id}" 
+                               value="${val}" 
+                               required>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        document.getElementById('dynamicEmployeeForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const inputs = document.querySelectorAll('.dynamic-input');
+            const dynamicData = {};
+            inputs.forEach(input => {
+                dynamicData[input.dataset.fieldId] = input.value;
+            });
+
+            try {
+                if (employeeId) {
+                    await EmployeeService.updateEmployee(employeeId, {
+                        form: editingEmployee.form,
+                        dynamic_data: dynamicData
+                    });
+                } else {
+                    const formId = document.getElementById('formSelect').value;
+                    await EmployeeService.createEmployee({
+                        form: formId,
+                        dynamic_data: dynamicData
+                    });
+                }
+                window.location.href = "{% url 'web:employees' %}";
+            } catch (err) {
+                alert('Error saving employee: ' + JSON.stringify(err.response?.data || 'Unknown error'));
+            }
+        });
+
+        init();
+    </script>
+</body>
+
+</html>

@@ -1,0 +1,104 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Profile - Employee Management</title>
+    <link rel="stylesheet" href="{% static 'web/css/style.css' %}">
+    <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
+</head>
+<body>
+    {% include 'web/header.html' %}
+    <div class="container" style="max-width: 600px;">
+        <div class="card">
+            <h2>User Profile</h2>
+            <div id="profileDetails">
+                <div class="form-group">
+                    <label>Username</label>
+                    <p id="usernameDisplay" style="font-weight: 600; font-size: 1.125rem;"></p>
+                </div>
+                <div class="form-group">
+                    <label>Email</label>
+                    <p id="emailDisplay" style="color: var(--text-muted);"></p>
+                </div>
+                <button onclick="showPasswordModal()" class="btn btn-primary">Change Password</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Password Change Modal -->
+    <div id="passwordModal" class="modal-overlay hidden">
+        <div class="card" style="width: 400px;">
+            <h3>Change Password</h3>
+            <form id="changePasswordForm">
+                <div class="form-group">
+                    <label>Old Password</label>
+                    <input type="password" id="oldPassword" class="form-input" required>
+                </div>
+                <div class="form-group">
+                    <label>New Password</label>
+                    <input type="password" id="newPassword" class="form-input" required minlength="8">
+                </div>
+                <div class="form-group">
+                    <label>Confirm New Password</label>
+                    <input type="password" id="newPasswordConfirm" class="form-input" required minlength="8">
+                </div>
+                <div class="flex justify-between">
+                    <button type="button" onclick="hidePasswordModal()" class="btn">Cancel</button>
+                    <button type="submit" class="btn btn-primary">Update Password</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script src="{% static 'web/js/api.js' %}"></script>
+    <script>
+        async function loadProfile() {
+            try {
+                const res = await AuthService.getProfile();
+                document.getElementById('usernameDisplay').innerText = res.data.username;
+                document.getElementById('emailDisplay').innerText = res.data.email || 'No email provided';
+            } catch (err) {
+                if (err.response?.status === 401) window.location.href = "{% url 'web:login' %}";
+                console.error(err);
+            }
+        }
+
+        function showPasswordModal() {
+            document.getElementById('passwordModal').classList.remove('hidden');
+        }
+
+        function hidePasswordModal() {
+            document.getElementById('passwordModal').classList.add('hidden');
+            document.getElementById('changePasswordForm').reset();
+        }
+
+        document.getElementById('changePasswordForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const oldPassword = document.getElementById('oldPassword').value;
+            const newPassword = document.getElementById('newPassword').value;
+            const confirm = document.getElementById('newPasswordConfirm').value;
+
+            if (newPassword !== confirm) {
+                alert('Passwords do not match');
+                return;
+            }
+
+            try {
+                await AuthService.changePassword({
+                    old_password: oldPassword,
+                    new_password: newPassword
+                });
+                alert('Password changed successfully!');
+                hidePasswordModal();
+            } catch (err) {
+                const data = err.response?.data;
+                alert('Error: ' + JSON.stringify(data || 'Unknown error'));
+            }
+        });
+
+        loadProfile();
+    </script>
+</body>
+</html>

@@ -1,0 +1,10 @@
+<nav class="card"
+    style="margin: 0; border-radius: 0; display: flex; justify-content: space-between; align-items: center; padding: 1rem 2rem;">
+    <h1 style="font-size: 1.25rem; font-weight: 700; margin: 0;">Employee Management</h1>
+    <div class="flex gap-2">
+        <a href="{% url 'web:dashboard' %}" class="btn">Forms</a>
+        <a href="{% url 'web:employees' %}" class="btn">Employees</a>
+        <a href="{% url 'web:profile_view' %}" class="btn">Profile</a>
+        <button onclick="AuthService.logout()" class="btn">Logout</button>
+    </div>
+</nav>

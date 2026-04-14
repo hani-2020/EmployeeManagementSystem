@@ -1,0 +1,136 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Form Builder - Employee Management</title>
+    <link rel="stylesheet" href="{% static 'web/css/style.css' %}">
+    <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.0/Sortable.min.js"></script>
+</head>
+<body>
+    {% include 'web/header.html' %}
+    <div class="container">
+        <div class="flex justify-between items-center" style="margin-bottom: 2rem;">
+            <div>
+                <a href="{% url 'web:dashboard' %}" style="font-size: 0.875rem; color: var(--primary-color);">← Back to Forms</a>
+                <h2 id="formTitle">Form Builder</h2>
+            </div>
+            <button onclick="showAddFieldModal()" class="btn btn-primary">Add Field</button>
+        </div>
+
+        <div class="card">
+            <h4>Form Fields (Drag to reorder)</h4>
+            <div id="fieldsList" style="min-height: 100px;">
+                
+            </div>
+            <button onclick="saveOrder()" class="btn btn-primary" style="margin-top: 1rem;">Save Order</button>
+        </div>
+    </div>
+
+    <!-- Add Field Modal -->
+    <div id="fieldModal" class="modal-overlay hidden">
+        <div class="card" style="width: 400px;">
+            <h3>Add Field</h3>
+            <form id="addFieldForm">
+                <div class="form-group">
+                    <label>Field Label</label>
+                    <input type="text" id="fieldLabel" class="form-input" required placeholder="e.g. Employee Name">
+                </div>
+                <div class="form-group">
+                    <label>Field Type</label>
+                    <select id="fieldType" class="form-input">
+                        <option value="text">Text</option>
+                        <option value="number">Number</option>
+                        <option value="date">Date</option>
+                        <option value="password">Password</option>
+                    </select>
+                </div>
+                <div class="flex justify-between">
+                    <button type="button" onclick="hideFieldModal()" class="btn">Cancel</button>
+                    <button type="submit" class="btn btn-primary">Add</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script src="{% static 'web/js/api.js' %}"></script>
+    <script>
+        const urlParams = new URLSearchParams(window.location.search);
+        const formId = urlParams.get('id');
+        let sortable;
+
+        async function loadForm() {
+            try {
+                const res = await FormService.getForm(formId);
+                document.getElementById('formTitle').innerText = `Building: ${res.data.name}`;
+                const list = document.getElementById('fieldsList');
+                list.innerHTML = res.data.fields.map(field => `
+                    <div class="card" data-id="${field.id}" style="margin-bottom: 0.5rem; padding: 1rem; cursor: grab; display: flex; justify-content: space-between; align-items: center;">
+                        <div>
+                            <strong>${field.label}</strong>
+                            <span style="font-size: 0.75rem; color: var(--text-muted); margin-left: 1rem;">Type: ${field.field_type}</span>
+                        </div>
+                        <button onclick="deleteField(${field.id})" class="btn" style="color: red; padding: 0.25rem 0.5rem;">×</button>
+                    </div>
+                `).join('');
+
+                if (sortable) sortable.destroy();
+                sortable = new Sortable(list, {
+                    animation: 150,
+                    ghostClass: 'bg-indigo-100'
+                });
+            } catch (err) {
+                console.error(err);
+                alert('Error loading form');
+            }
+        }
+
+        function showAddFieldModal() {
+            document.getElementById('fieldModal').classList.remove('hidden');
+        }
+
+        function hideFieldModal() {
+            document.getElementById('fieldModal').classList.add('hidden');
+        }
+
+        document.getElementById('addFieldForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            try {
+                const fieldsCount = document.querySelectorAll('#fieldsList > div').length;
+                await FormService.addField(formId, {
+                    label: document.getElementById('fieldLabel').value,
+                    field_type: document.getElementById('fieldType').value,
+                    order: fieldsCount
+                });
+                hideFieldModal();
+                loadForm();
+                document.getElementById('addFieldForm').reset();
+            } catch (err) {
+                alert('Error adding field');
+            }
+        });
+
+        async function deleteField(id) {
+            if (confirm('Delete this field?')) {
+                await FormService.deleteField(id);
+                loadForm();
+            }
+        }
+
+        async function saveOrder() {
+            const fieldIds = Array.from(document.querySelectorAll('#fieldsList > div')).map(el => el.dataset.id);
+            try {
+                await FormService.reorderFields(formId, fieldIds);
+                alert('Order saved!');
+                loadForm();
+            } catch (err) {
+                alert('Error saving order');
+            }
+        }
+
+        loadForm();
+    </script>
+</body>
+</html>

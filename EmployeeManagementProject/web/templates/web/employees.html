@@ -1,0 +1,114 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Employees - Employee Management</title>
+    <link rel="stylesheet" href="{% static 'web/css/style.css' %}">
+    <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
+</head>
+<body>
+    {% include 'web/header.html' %}
+    <div class="container">
+        <div class="flex justify-between items-center" style="margin-bottom: 2rem;">
+            <h2>Employee Records</h2>
+            <button onclick="window.location.href='{% url 'web:employee_form' %}'" class="btn btn-primary">Add Employee</button>
+        </div>
+
+        <div class="card">
+            <h4>Filters</h4>
+            <div id="filterInputs" class="flex gap-2" style="flex-wrap: wrap; margin-bottom: 1rem;">
+                <input type="text" id="filterKey" class="form-input" style="width: 150px;" placeholder="Field Label (e.g. Name)">
+                <input type="text" id="filterValue" class="form-input" style="width: 150px;" placeholder="Value">
+                <button onclick="addFilter()" class="btn">Apply Filter</button>
+                <button onclick="resetFilters()" class="btn">Reset</button>
+            </div>
+            <div id="activeFilters" class="flex gap-2" style="font-size: 0.875rem; color: var(--text-muted);"></div>
+        </div>
+
+        <div class="card" style="padding: 0; overflow-x: auto;">
+            <table>
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Form</th>
+                        <th>Data</th>
+                        <th>Created</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody id="employeeTable">
+                    
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <script src="{% static 'web/js/api.js' %}"></script>
+    <script>
+        let currentFilters = {};
+
+        async function loadEmployees() {
+            try {
+                const res = await EmployeeService.getEmployees(currentFilters);
+                const table = document.getElementById('employeeTable');
+                table.innerHTML = res.data.map(emp => `
+                    <tr>
+                        <td>${emp.id}</td>
+                        <td>${emp.form_name}</td>
+                        <td>
+                            <div style="font-size: 0.875rem;">
+                                ${emp.data.map(d => `<strong>${d.field_label}:</strong> ${d.value}`).join(' | ')}
+                            </div>
+                        </td>
+                        <td>${new Date(emp.created_at).toLocaleDateString()}</td>
+                        <td>
+                            <div class="flex gap-2">
+                                <a href="{% url 'web:employee_form' %}?id=${emp.id}" class="btn" style="padding: 0.25rem 0.5rem;">Edit</a>
+                                <button onclick="deleteEmployee(${emp.id})" class="btn" style="color: red; padding: 0.25rem 0.5rem;">Delete</button>
+                            </div>
+                        </td>
+                    </tr>
+                `).join('');
+            } catch (err) {
+                console.error(err);
+            }
+        }
+
+        function addFilter() {
+            const key = document.getElementById('filterKey').value;
+            const val = document.getElementById('filterValue').value;
+            if (key && val) {
+                currentFilters[key] = val;
+                updateFilterUI();
+                loadEmployees();
+            }
+        }
+
+        function resetFilters() {
+            currentFilters = {};
+            document.getElementById('filterKey').value = '';
+            document.getElementById('filterValue').value = '';
+            updateFilterUI();
+            loadEmployees();
+        }
+
+        function updateFilterUI() {
+            const container = document.getElementById('activeFilters');
+            container.innerHTML = Object.entries(currentFilters)
+                .map(([k, v]) => `<span>${k}=${v}</span>`)
+                .join(' | ');
+        }
+
+        async function deleteEmployee(id) {
+            if (confirm('Delete this employee record?')) {
+                await EmployeeService.deleteEmployee(id);
+                loadEmployees();
+            }
+        }
+
+        loadEmployees();
+    </script>
+</body>
+</html>
